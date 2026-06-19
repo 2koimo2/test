@@ -1,143 +1,351 @@
-import Script from "next/script";
-import InstagramEmbed from "@/components/InstagramEmbed";
-import { instagramPosts, profile } from "@/data/posts";
+'use client';
+
+import { useState } from 'react';
+import { useApp } from '@/context/AppContext';
+import { getWorkRecommendations, getLifeRecommendations, getTodayProgress } from '@/lib/priority';
+import { Task, Project } from '@/lib/types';
+import { theme } from '@/lib/theme';
+
+const DAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
+
+function getWeekDates(): Date[] {
+  const today = new Date();
+  const sunday = new Date(today);
+  sunday.setDate(today.getDate() - today.getDay());
+  sunday.setHours(0, 0, 0, 0);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(sunday);
+    d.setDate(sunday.getDate() + i);
+    return d;
+  });
+}
+
+function toDateStr(d: Date): string {
+  return d.toISOString().split('T')[0];
+}
+
+function daysLabel(dueDate: string | null): string {
+  if (!dueDate) return '';
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const d = new Date(dueDate + 'T00:00:00');
+  const diff = Math.floor((d.getTime() - now.getTime()) / 86400000);
+  if (diff < 0) return `D+${Math.abs(diff)}`;
+  if (diff === 0) return 'D-day';
+  return `D-${diff}`;
+}
+
+function WeeklyCard({
+  date, tasks, projectMap, isToday, isPast,
+}: {
+  date: Date; tasks: Task[]; projectMap: Record<string, Project>; isToday: boolean; isPast: boolean;
+}) {
+  const { state, dispatch } = useApp();
+  const t = theme[state.mode];
+  const doneTasks = tasks.filter(t => t.status === 'done');
+  const visibleTasks = tasks.slice(0, 3);
+  const remaining = tasks.length - 3;
+
+  const cardClass = isToday ? t.weekToday : isPast
+    ? `${t.weekPast} ${state.mode === 'WORK' ? 'text-gray-400' : 'text-stone-400'}`
+    : `${t.weekFuture} ${t.text}`;
+
+  return (
+    <div className={`flex-shrink-0 w-36 rounded-2xl border p-3 flex flex-col gap-2 transition-all duration-300 ${cardClass}`}>
+      <div className="flex items-baseline justify-between">
+        <span className={`text-xs font-semibold ${isToday ? t.weekTodayMuted : isPast
+          ? state.mode === 'WORK' ? 'text-gray-400' : 'text-stone-400'
+          : t.textMuted}`}>
+          {DAY_LABELS[date.getDay()]}요일
+        </span>
+        <span className={`text-lg font-bold leading-none ${isToday ? t.weekTodayText : isPast
+          ? state.mode === 'WORK' ? 'text-gray-400' : 'text-stone-400'
+          : t.text}`}>
+          {date.getDate()}
+        </span>
+      </div>
+
+      {tasks.length > 0 && (
+        <div className={`h-1 rounded-full overflow-hidden ${isToday ? t.weekTodayBar : t.bar}`}>
+          <div
+            className={`h-full rounded-full transition-all ${isToday ? t.weekTodayBarFill : t.barFill}`}
+            style={{ width: tasks.length ? `${(doneTasks.length / tasks.length) * 100}%` : '0%' }}
+          />
+        </div>
+      )}
+
+      <div className="flex flex-col gap-1.5 flex-1">
+        {tasks.length === 0 ? (
+          <p className={`text-xs ${isToday ? t.weekTodayMuted : state.mode === 'WORK' ? 'text-gray-300' : 'text-stone-300'}`}>
+            할 일 없음
+          </p>
+        ) : (
+          <>
+            {visibleTasks.map(task => {
+              const proj = projectMap[task.projectId];
+              const isDone = task.status === 'done';
+              return (
+                <button
+                  key={task.id}
+                  onClick={() => dispatch({ type: isDone ? 'UNDO_TASK' : 'COMPLETE_TASK', taskId: task.id })}
+                  className="flex items-start gap-1.5 text-left group"
+                >
+                  <span className={`mt-0.5 w-3 h-3 rounded-sm border shrink-0 flex items-center justify-center transition-colors ${
+                    isDone
+                      ? `${t.weekTodayCheck} ${isToday ? '' : t.barFill.replace('bg-', 'bg-') + ' border-' + (state.mode === 'WORK' ? 'black' : 'stone-600')}`
+                      : isToday
+                      ? 'border-white/50 group-hover:border-white'
+                      : `${t.bar.replace('bg-', 'border-')} group-hover:border-current`
+                  } ${isDone && !isToday ? (state.mode === 'WORK' ? 'bg-black border-black' : 'bg-stone-600 border-stone-600') : ''}`}>
+                    {isDone && (
+                      <svg className={`w-2 h-2 ${isToday ? t.weekTodayCheckIcon : 'text-white'}`} viewBox="0 0 8 8" fill="none">
+                        <path d="M1 4l2 2 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    )}
+                  </span>
+                  <span className={`text-xs leading-tight flex-1 min-w-0 truncate ${
+                    isDone
+                      ? isToday ? `line-through ${t.weekTodayMuted}` : `line-through ${t.textMuted}`
+                      : isToday ? t.weekTodayText : isPast ? t.textSub : t.text
+                  }`}>
+                    {proj?.type === 'WORK' ? '⚡' : '🍀'} {task.title}
+                  </span>
+                </button>
+              );
+            })}
+            {remaining > 0 && (
+              <p className={`text-xs ${isToday ? t.weekTodayMuted : t.textMuted}`}>+{remaining}개 더</p>
+            )}
+          </>
+        )}
+      </div>
+
+      {tasks.length > 0 && (
+        <p className={`text-xs font-medium ${isToday ? t.weekTodayMuted : t.textMuted}`}>
+          {doneTasks.length}/{tasks.length} 완료
+        </p>
+      )}
+    </div>
+  );
+}
+
+function WorkTaskCard({ task, project }: { task: Task; project: Project }) {
+  const { state, dispatch } = useApp();
+  const t = theme[state.mode];
+  const subtasks = state.subtasks.filter(s => s.taskId === task.id);
+  const doneSub = subtasks.filter(s => s.status === 'done').length;
+  const [expanded, setExpanded] = useState(false);
+
+  const dLabel = daysLabel(task.dueDate);
+  const isOverdue = task.dueDate && task.dueDate < new Date().toISOString().split('T')[0];
+
+  return (
+    <div className={`rounded-2xl border p-4 transition-colors ${t.card}`}>
+      <div className="flex items-start gap-3">
+        <button
+          onClick={() => dispatch({ type: 'COMPLETE_TASK', taskId: task.id })}
+          className={`mt-0.5 w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center transition-colors ${
+            state.mode === 'WORK' ? 'border-gray-300 hover:border-black' : 'border-stone-300 hover:border-stone-700'
+          }`}
+        />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={`text-xs truncate ${t.textMuted}`}>{project.name}</span>
+            <span className={`text-xs font-medium px-1.5 py-0.5 rounded border ${
+              task.importance === 'high' ? t.tag : task.importance === 'mid' ? t.tagMid : t.tagLow
+            }`}>
+              {task.importance === 'high' ? '높음' : task.importance === 'mid' ? '중간' : '낮음'}
+            </span>
+            {dLabel && (
+              <span className={`text-xs font-medium ${isOverdue ? t.text + ' font-bold' : t.textMuted}`}>
+                {isOverdue && '⚠ '}{dLabel}
+              </span>
+            )}
+          </div>
+          <p className={`mt-1.5 text-sm font-medium ${t.text}`}>{task.title}</p>
+          {subtasks.length > 0 && (
+            <div className="mt-2">
+              <div className="flex items-center gap-2">
+                <div className={`flex-1 h-1 rounded-full overflow-hidden ${t.bar}`}>
+                  <div className={`h-full rounded-full transition-all ${t.barFill}`} style={{ width: `${(doneSub / subtasks.length) * 100}%` }} />
+                </div>
+                <span className={`text-xs ${t.textMuted}`}>{doneSub}/{subtasks.length}</span>
+                <button onClick={() => setExpanded(v => !v)} className={`text-xs underline ${t.textSub}`}>
+                  {expanded ? '접기' : '펼치기'}
+                </button>
+              </div>
+              {expanded && (
+                <ul className="mt-2 space-y-1">
+                  {subtasks.map(s => (
+                    <li key={s.id} className="flex items-center gap-2">
+                      <button
+                        onClick={() => dispatch({ type: 'TOGGLE_SUBTASK', subtaskId: s.id })}
+                        className={`w-4 h-4 rounded border flex items-center justify-center text-xs transition-colors ${
+                          s.status === 'done'
+                            ? state.mode === 'WORK' ? 'bg-black border-black text-white' : 'bg-stone-700 border-stone-700 text-amber-50'
+                            : state.mode === 'WORK' ? 'border-gray-300 hover:border-black' : 'border-stone-300 hover:border-stone-700'
+                        }`}
+                      >
+                        {s.status === 'done' && '✓'}
+                      </button>
+                      <span className={`text-xs ${s.status === 'done' ? `line-through ${t.textMuted}` : t.text}`}>{s.title}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="flex flex-col items-end gap-1 shrink-0">
+          <span className={`text-xs ${t.textSub}`}>+{task.tokenValue}🪙</span>
+          <button
+            onClick={() => {
+              const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+              dispatch({ type: 'POSTPONE_TASK', taskId: task.id, dueDate: tomorrow });
+            }}
+            className={`text-xs ${t.textMuted} hover:${t.text.replace('text-', 'text-')}`}
+          >
+            미루기
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LifeTaskCard({ task, project }: { task: Task; project: Project }) {
+  const { state, dispatch } = useApp();
+  const t = theme[state.mode];
+  const canAfford = state.tokens >= task.tokenValue;
+
+  return (
+    <div className={`rounded-2xl border p-4 transition-colors ${t.card}`}>
+      <div className="flex items-center gap-3">
+        <div className="flex-1">
+          <p className={`text-xs ${t.textMuted}`}>{project.name}</p>
+          <p className={`text-sm font-medium mt-0.5 ${t.text}`}>{task.title}</p>
+        </div>
+        <button
+          onClick={() => { if (canAfford) dispatch({ type: 'COMPLETE_TASK', taskId: task.id }); }}
+          disabled={!canAfford}
+          className={`px-3 py-1.5 rounded-xl text-sm font-medium border transition-colors ${
+            canAfford ? t.btn : `${state.mode === 'WORK' ? 'bg-white text-gray-300 border-gray-200' : 'bg-stone-100 text-stone-300 border-stone-200'} cursor-not-allowed`
+          }`}
+        >
+          -{task.tokenValue}🪙
+        </button>
+      </div>
+      {!canAfford && (
+        <p className={`mt-2 text-xs ${t.textMuted}`}>토큰 {task.tokenValue - state.tokens}개 부족 — WORK를 먼저 완료하세요</p>
+      )}
+    </div>
+  );
+}
 
 export default function Home() {
+  const { state } = useApp();
+  const t = theme[state.mode];
+  const isWork = state.mode === 'WORK';
+
+  const progress = getTodayProgress(state.tasks, state.projects);
+  const workTasks = getWorkRecommendations(state.tasks, state.projects);
+  const lifeTasks = getLifeRecommendations(state.tasks, state.projects);
+  const projectMap = Object.fromEntries(state.projects.map(p => [p.id, p]));
+  const weekDates = getWeekDates();
+  const todayStr = toDateStr(new Date());
+
+  function getMessage(): string {
+    if (isWork) {
+      if (progress >= 80) return '오늘 정말 잘 하고 있어요. 슬슬 힐링 타임도 챙겨보세요.';
+      if (progress >= 50) return '절반 이상 완료. 계속 달려봐요.';
+      if (new Date().getHours() >= 15) return '오후가 지나가고 있어요. 조금만 더 집중해봐요.';
+      return '오늘도 화이팅. 가장 중요한 일부터 시작해봐요.';
+    }
+    return '지금은 힐링 타임. 충분히 쉬어야 더 잘 달릴 수 있어요.';
+  }
+
   return (
-    <>
-      <Script src="https://www.instagram.com/embed.js" strategy="lazyOnload" />
+    <main className={`min-h-screen transition-colors duration-300 ${t.page}`}>
+      <div className="max-w-2xl mx-auto px-4 py-8 space-y-8">
 
-      <div className="min-h-screen bg-white text-black font-sans">
-
-        {/* 상단 공지 바 */}
-        <div className="border-b border-gray-200 flex justify-between items-center px-6 py-2 text-xs text-gray-500 uppercase tracking-widest">
-          <span>Photography · Visual Stories</span>
-          <span>Instagram Portfolio</span>
-        </div>
-
-        {/* 네비게이션 */}
-        <nav className="border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-          <div className="flex gap-6 text-xs uppercase tracking-widest text-gray-500">
-            <a href="#" className="hover:text-black transition-colors">Home</a>
-            <a href="#" className="hover:text-black transition-colors">Portfolio</a>
+        {/* 오늘의 달성률 */}
+        <section className={`rounded-2xl p-6 transition-colors duration-300 ${t.hero}`}>
+          <p className={`text-xs font-medium mb-2 uppercase tracking-widest ${isWork ? 'text-white/60' : 'text-amber-200/70'}`}>
+            오늘의 달성률
+          </p>
+          <div className="flex items-center gap-4 mb-4">
+            <div className={`flex-1 h-2 rounded-full overflow-hidden ${t.heroBar}`}>
+              <div className={`h-full rounded-full transition-all duration-700 ${t.heroBarFill}`} style={{ width: `${progress}%` }} />
+            </div>
+            <span className={`text-3xl font-bold tabular-nums ${isWork ? 'text-white' : 'text-amber-100'}`}>{progress}%</span>
           </div>
+          <p className={`text-sm ${isWork ? 'text-white/70' : 'text-amber-200/80'}`}>{getMessage()}</p>
+        </section>
 
-          <a
-            href={profile.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xl font-semibold tracking-tight hover:opacity-60 transition-opacity"
-          >
-            {profile.username}
-          </a>
+        {/* 이번 주 */}
+        <section>
+          <h2 className={`text-xs font-semibold mb-3 uppercase tracking-widest ${t.textSub}`}>이번 주</h2>
+          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+            {weekDates.map(date => {
+              const dateStr = toDateStr(date);
+              const dayTasks = state.tasks.filter(t => t.dueDate === dateStr);
+              return (
+                <WeeklyCard
+                  key={dateStr}
+                  date={date}
+                  tasks={dayTasks}
+                  projectMap={projectMap}
+                  isToday={dateStr === todayStr}
+                  isPast={dateStr < todayStr}
+                />
+              );
+            })}
+          </div>
+        </section>
 
-          <a
-            href={profile.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs uppercase tracking-widest text-gray-500 hover:text-black transition-colors"
-          >
-            Instagram ↗
-          </a>
-        </nav>
-
-        {/* 히어로 — 첫 번째 게시물 강조 */}
-        {instagramPosts.length > 0 && (
-          <section className="border-b border-gray-200 grid grid-cols-1 md:grid-cols-2">
-            <div className="p-10 md:p-16 flex flex-col justify-center border-b md:border-b-0 md:border-r border-gray-200">
-              <p className="text-xs uppercase tracking-widest text-gray-400 mb-4">Featured</p>
-              <h2 className="text-4xl md:text-5xl font-semibold leading-tight mb-6">
-                Explore the<br />visual world of<br />
-                <span className="italic font-normal">@{profile.username}</span>
-              </h2>
-              <a
-                href={profile.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-sm border border-black px-5 py-3 w-fit hover:bg-black hover:text-white transition-colors uppercase tracking-widest"
-              >
-                View on Instagram ↗
-              </a>
+        {/* WORK / LIFE 피드 */}
+        {isWork ? (
+          <section>
+            <div className="flex items-baseline gap-2 mb-3">
+              <h2 className={`text-xs font-semibold uppercase tracking-widest ${t.text}`}>⚡ 지금 할 일</h2>
+              <span className={`text-xs ${t.textMuted}`}>우선순위 자동 정렬</span>
             </div>
-            <div className="p-6 flex items-center justify-center bg-gray-50">
-              <InstagramEmbed url={instagramPosts[0]} />
+            {workTasks.length === 0 ? (
+              <div className={`py-12 text-center text-sm border border-dashed rounded-2xl ${t.textMuted} ${isWork ? 'border-gray-200' : 'border-stone-200'}`}>
+                모든 WORK 할 일을 완료했어요 🎉
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {workTasks.map(task => <WorkTaskCard key={task.id} task={task} project={projectMap[task.projectId]} />)}
+              </div>
+            )}
+          </section>
+        ) : (
+          <section>
+            <div className="flex items-baseline gap-2 mb-3">
+              <h2 className={`text-xs font-semibold uppercase tracking-widest ${t.text}`}>🍀 오늘의 충전</h2>
+              <span className={`text-xs ${t.textMuted}`}>토큰 소비</span>
             </div>
+            {lifeTasks.length === 0 ? (
+              <div className={`py-12 text-center text-sm border border-dashed rounded-2xl ${t.textMuted} border-stone-200`}>
+                LIFE 할 일을 추가해보세요 🌱
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {lifeTasks.map(task => <LifeTaskCard key={task.id} task={task} project={projectMap[task.projectId]} />)}
+              </div>
+            )}
           </section>
         )}
 
-        {/* 마키 텍스트 배너 */}
-        <div className="border-b border-gray-200 overflow-hidden py-4 bg-white">
-          <div className="flex whitespace-nowrap animate-marquee gap-12 text-2xl font-semibold uppercase tracking-widest text-gray-200 select-none">
-            {Array(8).fill(`@${profile.username} · Photography · Visual Stories · `).map((t, i) => (
-              <span key={i}>{t}</span>
-            ))}
-          </div>
-        </div>
-
-        {/* 게시물 그리드 */}
-        <section className="border-b border-gray-200">
-          <div className="px-6 py-8 border-b border-gray-200 flex justify-between items-center">
-            <h3 className="text-xs uppercase tracking-widest text-gray-500">All Posts</h3>
-            <span className="text-xs text-gray-400">{instagramPosts.length} posts</span>
-          </div>
-
-          {instagramPosts.length === 0 ? (
-            <div className="py-32 text-center text-gray-400 text-sm">
-              <p>게시물이 없습니다.</p>
-              <p className="mt-2 text-xs"><code className="bg-gray-100 px-1 py-0.5 rounded">src/data/posts.ts</code>에 URL을 추가해주세요.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-              {instagramPosts.map((url, index) => (
-                <div
-                  key={index}
-                  className="border-b border-r border-gray-200 p-6 flex flex-col gap-3 hover:bg-gray-50 transition-colors"
-                >
-                  <InstagramEmbed url={url} />
-                  <div className="flex justify-between items-center pt-2">
-                    <span className="text-xs text-gray-400 uppercase tracking-widest">
-                      Post {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <a
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-gray-400 hover:text-black transition-colors"
-                    >
-                      View ↗
-                    </a>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+        {/* 반대 모드 힌트 */}
+        <section className="opacity-20 pointer-events-none select-none">
+          <h2 className={`text-xs font-semibold uppercase tracking-widest mb-2 ${t.textSub}`}>
+            {isWork ? '🍀 힐링 모드에서 표시' : '⚡ 생산성 모드에서 표시'}
+          </h2>
+          <div className={`h-14 rounded-2xl ${isWork ? 'bg-gray-100' : 'bg-stone-200'}`} />
         </section>
-
-        {/* 푸터 */}
-        <footer className="px-6 py-10 grid grid-cols-1 md:grid-cols-3 gap-8 border-t border-gray-200">
-          <div>
-            <p className="text-lg font-semibold mb-2">{profile.username}</p>
-            <p className="text-xs text-gray-400 leading-relaxed">
-              Visual stories through photography.<br />
-              Follow on Instagram for more.
-            </p>
-          </div>
-          <div>
-            <p className="text-xs uppercase tracking-widest text-gray-400 mb-3">Links</p>
-            <ul className="space-y-2 text-sm">
-              <li>
-                <a href={profile.url} target="_blank" rel="noopener noreferrer" className="hover:text-gray-500 transition-colors">
-                  Instagram ↗
-                </a>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <p className="text-xs uppercase tracking-widest text-gray-400 mb-3">Portfolio</p>
-            <p className="text-xs text-gray-400">© {new Date().getFullYear()} @{profile.username}</p>
-          </div>
-        </footer>
       </div>
-    </>
+    </main>
   );
 }

@@ -1,33 +1,27 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
+import type { Metadata } from 'next';
+import { Geist } from 'next/font/google';
+import './globals.css';
+import { AppProvider } from '@/context/AppContext';
+import GNB from '@/components/GNB';
+import QuickAdd from '@/components/QuickAdd';
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const geist = Geist({ subsets: ['latin'], variable: '--font-geist-sans' });
 
 export const metadata: Metadata = {
-  title: "there_is_true — Instagram Portfolio",
-  description: "@there_is_true의 Instagram 포트폴리오",
+  title: '듀얼모드 플래너',
+  description: 'WORK와 LIFE의 균형을 게임처럼 관리하는 개인 플래너',
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="ko" className={`${geist.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col">
+        <AppProvider>
+          <GNB />
+          <div className="flex-1">{children}</div>
+          <QuickAdd />
+        </AppProvider>
+      </body>
     </html>
   );
 }

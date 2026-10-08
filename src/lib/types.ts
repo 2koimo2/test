@@ -1,3 +1,4 @@
+// 분류는 어드민에서 자유롭게 적을 수 있어요. 이 목록은 입력칸의 자동완성 추천입니다.
 export const CATEGORIES = [
   "단편영화",
   "뮤직비디오",
@@ -5,8 +6,6 @@ export const CATEGORIES = [
   "홍보영상",
   "기타",
 ] as const;
-
-export type Category = (typeof CATEGORIES)[number];
 
 export type Credit = { role: string; name: string };
 
@@ -24,7 +23,7 @@ export type Work = {
   id: number;
   title: string;
   year: number;
-  category: Category;
+  category: string;
   duration: string | null;
   summary: string;
   description: string;
@@ -41,6 +40,10 @@ export type Exhibition = {
   title: string;
   year: number;
   description: string;
+  place: string;
+  /** 전시 날짜 (YYYY-MM-DD) */
+  heldOn: string | null;
+  posterUrl: string | null;
   workCount: number;
 };
 
@@ -49,8 +52,13 @@ export type MemberStatus = "active" | "alumni";
 export type Member = {
   id: number;
   name: string;
-  generation: number;
+  /** 기수. 어드민에서 입력을 뺐기 때문에 새 멤버는 null */
+  generation: number | null;
   role: string;
+  /** 학년 (1~6), 없으면 null */
+  grade: number | null;
+  /** SNS 계정 (예: @adlib_video) */
+  sns: string;
   bio: string;
   photoUrl: string | null;
   status: MemberStatus;

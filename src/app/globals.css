@@ -1,8 +1,10 @@
 @import "tailwindcss";
 
-/* 화이트 베이스 + 모노톤 + 오렌지 포인트 */
+/* 종이 텍스쳐 베이스 + 모노톤 + 오렌지 포인트 */
 :root {
   --background: #ffffff;
+  /* 종이 텍스쳐 평균색 — 이미지가 뜨기 전에 먼저 보입니다. */
+  --paper: #f7f7f7;
   --foreground: #111111;
   --muted: #6b6b6b;
   --line: #e6e6e6;
@@ -20,10 +22,18 @@
   --color-accent-ink: var(--accent-ink);
   --font-sans: var(--font-noto-sans-kr);
   --font-mono: var(--font-geist-mono);
+  /* 메인 페이지 서체 (Gill Sans, KBIZ한마음고딕은 설치된 경우에만 적용) */
+  --font-display: var(--font-cachildren), var(--font-noto-sans-kr), sans-serif;
+  --font-gill: "Gill Sans", "Gill Sans MT", "Gill Sans Nova", var(--font-noto-sans-kr), sans-serif;
+  --font-body: "Pretendard Variable", Pretendard, var(--font-noto-sans-kr), sans-serif;
+  --font-label: "KBIZgo R", "KBIZ한마음고딕 R", var(--font-noto-sans-kr), sans-serif;
 }
 
+/* 밝은 종이 텍스쳐(public/textures/paper.jpg)를 모든 화면 바탕에 반복해서 깝니다. */
 body {
-  background: var(--background);
+  background-color: var(--paper);
+  background-image: url("/textures/paper.jpg");
+  background-size: 350px 350px;
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
 }
@@ -31,4 +41,34 @@ body {
 ::selection {
   background: var(--accent);
   color: #ffffff;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+
+/* 메인 VHS 테이프 등장 */
+@keyframes tape-in {
+  from {
+    opacity: 0;
+    transform: translateY(100px);
+  }
+}
+
+/* VHS 앞면 광택 — 마우스 위치(--sp)를 따라 움직입니다. */
+.vhs-sheen {
+  pointer-events: none;
+  background: linear-gradient(
+    125deg,
+    rgb(255 255 255 / 0) 25%,
+    rgb(255 255 255 / 0.07) 50%,
+    rgb(255 255 255 / 0) 75%
+  );
+  background-size: 220% 100%;
+  background-position: var(--sp, 200%) 0;
+  mix-blend-mode: soft-light;
 }

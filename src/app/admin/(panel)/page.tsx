@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/admin/fields";
+import {
+  PageHeader,
+  dividerClass,
+  textButtonClass,
+} from "@/components/admin/fields";
 import { requireAdmin } from "@/lib/auth";
 import { getCounts } from "@/lib/data";
 
@@ -8,23 +12,69 @@ export default async function AdminDashboardPage() {
   const counts = await getCounts();
 
   const cards = [
-    { href: "/admin/works", label: "작품", count: counts.works, action: "작품 등록", newHref: "/admin/works/new" },
-    { href: "/admin/exhibitions", label: "전시", count: counts.exhibitions, action: "전시 만들기", newHref: "/admin/exhibitions/new" },
-    { href: "/admin/members", label: "활동 중인 멤버", count: counts.members, action: "멤버 추가", newHref: "/admin/members/new" },
+    {
+      href: "/admin/works",
+      label: "project",
+      name: "작품",
+      count: counts.works,
+      action: "작품 등록",
+      newHref: "/admin/works/new",
+    },
+    {
+      href: "/admin/exhibitions",
+      label: "exhibit",
+      name: "전시",
+      count: counts.exhibitions,
+      action: "전시 만들기",
+      newHref: "/admin/exhibitions/new",
+    },
+    {
+      href: "/admin/members",
+      label: "members",
+      name: "활동 중인 멤버",
+      count: counts.members,
+      action: "멤버 추가",
+      newHref: "/admin/members/new",
+    },
+  ];
+
+  const steps = [
+    "exhibit에서 이번 전시를 만들고 포스터 · 날짜 · 장소를 넣어요.",
+    "project에서 참여 작품을 등록하고, ‘참여한 전시’에서 방금 만든 전시를 골라요.",
+    "YouTube/Vimeo 링크를 붙여 넣으면 VHS 라벨에 썸네일이 들어가고, 테이프를 눌러 재생할 수 있어요.",
   ];
 
   return (
     <div>
-      <PageHeader title="대시보드" description="전시가 끝나면 작품을, 멤버가 바뀌면 멤버를 여기서 수정하세요. 저장하면 사이트에 바로 반영돼요." />
+      <PageHeader
+        title="대시보드"
+        description="전시가 끝나면 작품을, 멤버가 바뀌면 멤버를 여기서 수정하세요. 저장하면 사이트에 바로 반영돼요."
+      />
 
-      <div className="mt-8 grid gap-6 sm:grid-cols-3">
+      <div className="mt-10 grid gap-10 sm:grid-cols-3 sm:gap-6">
         {cards.map((card) => (
-          <section key={card.href} className="border border-line p-6">
-            <p className="text-sm text-muted">{card.label}</p>
-            <p className="mt-2 text-4xl font-bold tracking-tight">{card.count}</p>
-            <div className="mt-6 flex items-center justify-between text-sm">
-              <Link href={card.href} className="transition-opacity hover:opacity-60">관리 →</Link>
-              <Link href={card.newHref} className="border-b border-accent pb-0.5 transition-opacity hover:opacity-60">
+          <section key={card.href} className={`pt-2 ${dividerClass}`}>
+            <div className="flex items-baseline justify-between">
+              <h2 className="font-label text-[12px] tracking-[-0.04em]">
+                {card.label}
+              </h2>
+              <span className="font-display text-[19px] tracking-[-0.04em]">
+                {card.name}
+              </span>
+            </div>
+            <p className="mt-4 font-display text-[96px] leading-none tracking-[-0.04em]">
+              {card.count}
+            </p>
+            <div
+              className={`mt-6 flex items-center justify-between pt-3 ${dividerClass}`}
+            >
+              <Link href={card.href} className={textButtonClass}>
+                관리 →
+              </Link>
+              <Link
+                href={card.newHref}
+                className="font-gill text-[15px] tracking-[-0.03em] underline decoration-accent decoration-1 underline-offset-4 transition-opacity hover:opacity-60"
+              >
                 {card.action}
               </Link>
             </div>
@@ -32,12 +82,21 @@ export default async function AdminDashboardPage() {
         ))}
       </div>
 
-      <section className="mt-12">
-        <h2 className="text-lg font-medium">전시 후에는 이렇게 해요</h2>
-        <ol className="mt-4 space-y-3 text-sm leading-6 text-muted">
-          <li><span className="mr-3 font-mono text-accent-ink">01</span>전시 메뉴에서 이번 전시를 만들어요.</li>
-          <li><span className="mr-3 font-mono text-accent-ink">02</span>작품 메뉴에서 참여 작품을 등록하고, &lsquo;참여한 전시&rsquo;에서 방금 만든 전시를 골라요.</li>
-          <li><span className="mr-3 font-mono text-accent-ink">03</span>YouTube/Vimeo 링크를 붙여 넣고, 홈에 보여줄 작품은 &lsquo;대표 영상&rsquo;을 체크해요.</li>
+      <section className="mt-20">
+        <h2 className="font-gill text-[40px] leading-tight tracking-[-0.04em]">
+          after the show
+        </h2>
+        <ol className="mt-6 border-b-[0.5px] border-black">
+          {steps.map((step, i) => (
+            <li key={step} className={`flex gap-6 py-3 ${dividerClass}`}>
+              <span className="w-6 shrink-0 font-label text-[12px] leading-[27px] text-accent-ink">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <span className="font-body text-[16px] font-light leading-[27px] tracking-[-0.02em]">
+                {step}
+              </span>
+            </li>
+          ))}
         </ol>
       </section>
     </div>

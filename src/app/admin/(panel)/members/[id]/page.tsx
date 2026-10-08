@@ -5,7 +5,9 @@ import { requireAdmin } from "@/lib/auth";
 import { getMember } from "@/lib/data";
 import { parseInteger } from "@/lib/form";
 
-export default async function EditMemberPage(props: PageProps<"/admin/members/[id]">) {
+export default async function EditMemberPage(
+  props: PageProps<"/admin/members/[id]">,
+) {
   await requireAdmin();
   const id = parseInteger((await props.params).id, 1, 2_147_483_647);
   if (id === null) notFound();

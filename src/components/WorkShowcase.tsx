@@ -42,7 +42,7 @@ export default function WorkShowcase({ works }: { works: Work[] }) {
                   href={`/works/${work.id}`}
                   onMouseEnter={() => setActive(i)}
                   onFocus={() => setActive(i)}
-                  className="group block py-5"
+                  className="group block py-6"
                 >
                   <div className="md:hidden">
                     <Thumb
@@ -54,24 +54,32 @@ export default function WorkShowcase({ works }: { works: Work[] }) {
                       sizes="100vw"
                     />
                   </div>
-                  <div className="mt-4 flex items-baseline gap-4 md:mt-0">
+                  <div className="mt-4 flex items-center gap-4 md:mt-0">
                     <span
-                      className={`font-mono text-xs tabular-nums transition-colors ${
+                      className={`relative flex shrink-0 items-center font-mono text-xs tabular-nums transition-colors duration-500 ${
                         isActive ? "md:text-accent-ink" : "text-muted"
                       }`}
                     >
+                      <span
+                        aria-hidden="true"
+                        className={`mr-2 hidden size-1.5 rounded-full bg-accent transition-all duration-500 motion-reduce:transition-none md:inline-block ${
+                          isActive
+                            ? "scale-100 opacity-100"
+                            : "scale-0 opacity-0"
+                        }`}
+                      />
                       {pad(i + 1)}
                     </span>
                     <span
-                      className={`text-2xl font-bold tracking-tight transition-all duration-300 motion-reduce:transition-none sm:text-3xl ${
+                      className={`min-w-0 shrink break-keep text-3xl font-bold leading-tight tracking-tight transition-all duration-500 ease-out motion-reduce:transition-none sm:text-4xl md:text-4xl lg:text-5xl ${
                         isActive
-                          ? "md:translate-x-2 md:text-foreground"
-                          : "md:text-foreground/30"
+                          ? "md:translate-x-3 md:text-foreground"
+                          : "md:text-foreground/15"
                       }`}
                     >
                       {work.title}
                     </span>
-                    <span className="ml-auto text-sm text-muted">
+                    <span className="ml-auto hidden shrink-0 whitespace-nowrap text-sm text-muted transition-opacity duration-500 md:inline motion-reduce:transition-none">
                       {work.category}
                     </span>
                   </div>
@@ -93,8 +101,10 @@ export default function WorkShowcase({ works }: { works: Work[] }) {
                 <div
                   key={work.id}
                   aria-hidden="true"
-                  className={`absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none ${
-                    i === active ? "opacity-100" : "opacity-0"
+                  className={`absolute inset-0 transition-all duration-700 ease-out motion-reduce:transition-none ${
+                    i === active
+                      ? "scale-100 opacity-100"
+                      : "scale-105 opacity-0"
                   }`}
                 >
                   <Thumb

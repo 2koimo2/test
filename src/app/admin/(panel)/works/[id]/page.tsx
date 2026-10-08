@@ -5,12 +5,17 @@ import { requireAdmin } from "@/lib/auth";
 import { getWork, listExhibitions } from "@/lib/data";
 import { parseInteger } from "@/lib/form";
 
-export default async function EditWorkPage(props: PageProps<"/admin/works/[id]">) {
+export default async function EditWorkPage(
+  props: PageProps<"/admin/works/[id]">,
+) {
   await requireAdmin();
   const id = parseInteger((await props.params).id, 1, 2_147_483_647);
   if (id === null) notFound();
 
-  const [work, exhibitions] = await Promise.all([getWork(id), listExhibitions()]);
+  const [work, exhibitions] = await Promise.all([
+    getWork(id),
+    listExhibitions(),
+  ]);
   if (!work) notFound();
 
   return (

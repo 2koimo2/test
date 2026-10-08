@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Noto_Sans_KR } from "next/font/google";
+import localFont from "next/font/local";
 import { getSiteSettings } from "@/lib/data";
 import "./globals.css";
 
@@ -11,6 +12,13 @@ const notoSansKr = Noto_Sans_KR({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+});
+
+// 천안어린이꿈누리터 모두체: 메인 페이지 제목과 작품 정보에 씁니다.
+const cachildren = localFont({
+  src: "./fonts/cachildren-modu.otf",
+  variable: "--font-cachildren",
+  display: "swap",
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -32,8 +40,16 @@ export default function RootLayout({
   return (
     <html
       lang="ko"
-      className={`${notoSansKr.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${notoSansKr.variable} ${geistMono.variable} ${cachildren.variable} h-full antialiased`}
     >
+      <head>
+        {/* Pretendard (작품 설명 본문) — 쓰는 글자만 내려받는 dynamic subset */}
+        <link
+          rel="stylesheet"
+          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

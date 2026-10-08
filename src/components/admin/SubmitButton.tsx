@@ -3,7 +3,11 @@
 import { useFormStatus } from "react-dom";
 import { primaryButtonClass } from "./fields";
 
-export default function SubmitButton({ children }: { children: React.ReactNode }) {
+export default function SubmitButton({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { pending } = useFormStatus();
   return (
     <button type="submit" disabled={pending} className={primaryButtonClass}>

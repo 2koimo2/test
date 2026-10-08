@@ -1,41 +1,40 @@
 import Link from "next/link";
 import AdminNav from "@/components/admin/AdminNav";
-import Logo from "@/components/Logo";
+import { textButtonClass } from "@/components/admin/fields";
 import { requireAdmin } from "@/lib/auth";
 import { logout } from "../login/actions";
 
-export default async function PanelLayout({ children }: { children: React.ReactNode }) {
+export default async function PanelLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   await requireAdmin();
 
   return (
     <>
-      <header className="border-b border-line">
-        <div className="mx-auto flex min-h-16 w-full max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3">
-          <Link href="/admin" className="flex items-center gap-3" aria-label="관리자 대시보드">
-            <Logo />
-            <span className="border border-line px-2 py-0.5 text-xs text-muted">관리자</span>
+      {/* 사용자 화면처럼 위 가운데에 메뉴, 오른쪽 위에 사이트 보기 · 로그아웃 */}
+      <header className="relative flex flex-col items-center gap-4 px-6 pt-[12.5px] lg:block">
+        <p className="font-label text-[12px] tracking-[-0.04em] text-black/60 lg:absolute lg:left-6 lg:top-[16px]">
+          admin
+        </p>
+        <div className="flex justify-center overflow-x-auto">
+          <AdminNav />
+        </div>
+        <div className="flex items-center gap-5 lg:absolute lg:right-6 lg:top-[12.5px]">
+          <Link href="/" target="_blank" className={textButtonClass}>
+            site ↗
           </Link>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <AdminNav />
-            <Link
-              href="/"
-              target="_blank"
-              className="text-sm text-muted transition-colors hover:text-foreground"
-            >
-              사이트 보기 ↗
-            </Link>
-            <form action={logout}>
-              <button
-                type="submit"
-                className="text-sm text-muted transition-colors hover:text-foreground"
-              >
-                로그아웃
-              </button>
-            </form>
-          </div>
+          <form action={logout}>
+            <button type="submit" className={textButtonClass}>
+              logout
+            </button>
+          </form>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">{children}</main>
+      <main className="mx-auto w-full max-w-[1000px] flex-1 px-6 pb-[120px] pt-[72px] font-body">
+        {children}
+      </main>
     </>
   );
 }

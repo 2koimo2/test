@@ -67,6 +67,16 @@ const schema = [
      window_start timestamptz NOT NULL DEFAULT now()
    )`,
   `CREATE INDEX IF NOT EXISTS works_exhibition_idx ON works (exhibition_id)`,
+  // 전시 페이지(포스터 · 장소 · 날짜)용 열. 이미 있으면 건너뜁니다.
+  `ALTER TABLE exhibitions ADD COLUMN IF NOT EXISTS place text NOT NULL DEFAULT ''`,
+  `ALTER TABLE exhibitions ADD COLUMN IF NOT EXISTS held_on date`,
+  `ALTER TABLE exhibitions ADD COLUMN IF NOT EXISTS poster_url text`,
+  // 멤버 페이지의 학년(grade). 비워 둘 수 있어요.
+  `ALTER TABLE members ADD COLUMN IF NOT EXISTS grade int CHECK (grade BETWEEN 1 AND 6)`,
+  // 멤버 상세의 SNS (예: @adlib_video)
+  `ALTER TABLE members ADD COLUMN IF NOT EXISTS sns text NOT NULL DEFAULT ''`,
+  // 어드민에서 기수 입력을 뺐어요. 기존 값은 남기고 새 멤버는 비워 둡니다.
+  `ALTER TABLE members ALTER COLUMN generation DROP NOT NULL`,
 ];
 
 for (const statement of schema) await client.query(statement);

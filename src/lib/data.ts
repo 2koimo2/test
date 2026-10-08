@@ -3,8 +3,6 @@ import { cache } from "react";
 import { defaultSettings } from "./club";
 import { query } from "./db";
 import {
-  CATEGORIES,
-  type Category,
   type Credit,
   type Exhibition,
   type Member,
@@ -32,8 +30,10 @@ type WorkRow = {
 type MemberRow = {
   id: number;
   name: string;
-  generation: number;
+  generation: number | null;
   role: string;
+  grade: number | null;
+  sns: string;
   bio: string;
   photo_url: string | null;
   status: string;
@@ -44,6 +44,9 @@ type ExhibitionRow = {
   title: string;
   year: number;
   description: string;
+  place: string;
+  held_on_text: string | null;
+  poster_url: string | null;
   work_count: number;
 };
 
@@ -67,9 +70,7 @@ function toWork(row: WorkRow): Work {
     id: row.id,
     title: row.title,
     year: row.year,
-    category: (CATEGORIES as readonly string[]).includes(row.category)
-      ? (row.category as Category)
-      : "기타",
+    category: row.category,
     duration: row.duration,
     summary: row.summary,
     description: row.description,
@@ -88,6 +89,8 @@ function toMember(row: MemberRow): Member {
     name: row.name,
     generation: row.generation,
     role: row.role,
+    grade: row.grade,
+    sns: row.sns,
     bio: row.bio,
     photoUrl: row.photo_url,
     status: row.status === "alumni" ? "alumni" : "active",
@@ -100,6 +103,9 @@ function toExhibition(row: ExhibitionRow): Exhibition {
     title: row.title,
     year: row.year,
     description: row.description,
+    place: row.place,
+    heldOn: row.held_on_text,
+    posterUrl: row.poster_url,
     workCount: row.work_count,
   };
 }
@@ -108,6 +114,23 @@ function toExhibition(row: ExhibitionRow): Exhibition {
 
 export async function listWorks() {
   const rows = await query<WorkRow>(`${WORK_SELECT} ORDER BY w.year DESC, w.id DESC`);
+  return rows.map(toWork);
+}
+
+export async function listWorksInExhibition(exhibitionId: number) {
+  const rows = await query<WorkRow>(
+    `${WORK_SELECT} WHERE w.exhibition_id = $1 ORDER BY w.year DESC, w.id DESC`,
+    [exhibitionId],
+  );
+  return rows.map(toWork);
+}
+
+// 크레딧에 이름이 들어간 작품 (멤버 상세용)
+export async function listWorksByPerson(name: string) {
+  const rows = await query<WorkRow>(
+    `${WORK_SELECT} WHERE w.credits @> $1::jsonb ORDER BY w.year DESC, w.id DESC`,
+    [JSON.stringify([{ name }])],
+  );
   return rows.map(toWork);
 }
 
@@ -127,7 +150,7 @@ export async function listFeaturedWorks(limit = 5) {
 // ---- 전시 ----
 
 const EXHIBITION_SELECT = `
-  SELECT e.*, COUNT(w.id)::int AS work_count
+  SELECT e.*, e.held_on::text AS held_on_text, COUNT(w.id)::int AS work_count
   FROM exhibitions e
   LEFT JOIN works w ON w.exhibition_id = e.id`;
 
@@ -151,11 +174,11 @@ export async function getExhibition(id: number) {
 export async function listMembers(status?: MemberStatus) {
   const rows = status
     ? await query<MemberRow>(
-        "SELECT * FROM members WHERE status = $1 ORDER BY generation DESC, id ASC",
+        "SELECT * FROM members WHERE status = $1 ORDER BY generation DESC NULLS LAST, id ASC",
         [status],
       )
     : await query<MemberRow>(
-        "SELECT * FROM members ORDER BY (status = 'active') DESC, generation DESC, id ASC",
+        "SELECT * FROM members ORDER BY (status = 'active') DESC, generation DESC NULLS LAST, id ASC",
       );
   return rows.map(toMember);
 }

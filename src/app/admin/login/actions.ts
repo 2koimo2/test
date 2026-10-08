@@ -18,7 +18,10 @@ function sha256(value: string) {
   return createHash("sha256").update(value).digest();
 }
 
-export async function login(_prev: LoginState, formData: FormData): Promise<LoginState> {
+export async function login(
+  _prev: LoginState,
+  formData: FormData,
+): Promise<LoginState> {
   const adminPassword = process.env.ADMIN_PASSWORD;
   const secret = process.env.SESSION_SECRET;
   if (!adminPassword || !secret) {
@@ -45,7 +48,8 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   const input = formData.get("password");
   // 해시한 뒤 상수 시간으로 비교합니다.
   const ok =
-    typeof input === "string" && timingSafeEqual(sha256(input), sha256(adminPassword));
+    typeof input === "string" &&
+    timingSafeEqual(sha256(input), sha256(adminPassword));
 
   if (!ok) {
     await query(

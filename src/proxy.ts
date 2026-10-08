@@ -13,9 +13,8 @@ export async function proxy(request: NextRequest) {
   if (!loggedIn && !isLoginPage) {
     return NextResponse.redirect(new URL("/admin/login", request.url));
   }
-  if (loggedIn && isLoginPage) {
-    return NextResponse.redirect(new URL("/admin", request.url));
-  }
+  // 이미 로그인했으면 로그인 화면에서 /admin으로 보내는 일은 로그인 페이지가 직접 합니다.
+  // (비밀번호를 바꿔 무효가 된 세션은 DB를 봐야 알 수 있어서, 여기서 보내면 무한 이동이 생겨요.)
   return NextResponse.next();
 }
 

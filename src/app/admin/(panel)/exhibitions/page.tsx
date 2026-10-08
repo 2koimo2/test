@@ -8,6 +8,7 @@ import {
 } from "@/components/admin/fields";
 import { requireAdmin } from "@/lib/auth";
 import { listExhibitions } from "@/lib/data";
+import { formatPeriod } from "@/lib/period";
 import { deleteExhibition } from "../../actions";
 
 export default async function AdminExhibitionsPage() {
@@ -46,9 +47,7 @@ export default async function AdminExhibitionsPage() {
               }
               meta={
                 <>
-                  {exhibition.heldOn
-                    ? exhibition.heldOn.replaceAll("-", ".")
-                    : exhibition.year}
+                  {formatPeriod(exhibition)}
                   {exhibition.place ? ` · ${exhibition.place}` : ""} · 작품{" "}
                   {exhibition.workCount}편
                   {exhibition.posterUrl ? "" : " · 포스터 없음"}

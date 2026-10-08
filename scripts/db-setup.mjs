@@ -66,10 +66,18 @@ const schema = [
      attempts int NOT NULL DEFAULT 0,
      window_start timestamptz NOT NULL DEFAULT now()
    )`,
+  // 어드민 설정에서 바꾼 관리자 비밀번호(scrypt 해시). 행이 없으면 ADMIN_PASSWORD 환경변수를 씁니다.
+  // changed_at(ms)보다 먼저 만든 로그인 세션은 모두 무효가 됩니다.
+  `CREATE TABLE IF NOT EXISTS admin_auth (
+     id int PRIMARY KEY CHECK (id = 1),
+     password_hash text NOT NULL,
+     changed_at bigint NOT NULL
+   )`,
   `CREATE INDEX IF NOT EXISTS works_exhibition_idx ON works (exhibition_id)`,
   // 전시 페이지(포스터 · 장소 · 날짜)용 열. 이미 있으면 건너뜁니다.
   `ALTER TABLE exhibitions ADD COLUMN IF NOT EXISTS place text NOT NULL DEFAULT ''`,
-  `ALTER TABLE exhibitions ADD COLUMN IF NOT EXISTS held_on date`,
+  `ALTER TABLE exhibitions ADD COLUMN IF NOT EXISTS held_on date`, // 전시 시작일
+  `ALTER TABLE exhibitions ADD COLUMN IF NOT EXISTS ends_on date`, // 전시 종료일
   `ALTER TABLE exhibitions ADD COLUMN IF NOT EXISTS poster_url text`,
   // 멤버 페이지의 학년(grade). 비워 둘 수 있어요.
   `ALTER TABLE members ADD COLUMN IF NOT EXISTS grade int CHECK (grade BETWEEN 1 AND 6)`,

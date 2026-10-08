@@ -41,8 +41,10 @@ export type Exhibition = {
   year: number;
   description: string;
   place: string;
-  /** 전시 날짜 (YYYY-MM-DD) */
-  heldOn: string | null;
+  /** 전시 시작일 (YYYY-MM-DD) */
+  startsOn: string | null;
+  /** 전시 종료일 (YYYY-MM-DD) */
+  endsOn: string | null;
   posterUrl: string | null;
   workCount: number;
 };

@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormError, Field, inputClass } from "@/components/admin/fields";
+import { FormError, Field } from "@/components/admin/fields";
+import PasswordInput from "@/components/admin/PasswordInput";
 import SubmitButton from "@/components/admin/SubmitButton";
 import { login } from "./actions";
 
@@ -12,13 +13,11 @@ export default function LoginForm() {
     <form action={action} className="mt-8 space-y-5">
       <FormError message={state?.error} />
       <Field label="비밀번호" htmlFor="password">
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           required
           autoComplete="current-password"
-          className={inputClass}
         />
       </Field>
       <SubmitButton>로그인</SubmitButton>

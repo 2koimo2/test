@@ -1,8 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { isAdmin } from "@/lib/auth";
 import LoginForm from "./LoginForm";
 
-export default function AdminLoginPage() {
+export default async function AdminLoginPage() {
+  if (await isAdmin()) redirect("/admin");
+
   return (
     <main className="flex flex-1 items-center justify-center px-6 py-16 font-body">
       <div className="w-full max-w-sm">

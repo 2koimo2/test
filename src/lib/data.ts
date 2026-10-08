@@ -45,7 +45,8 @@ type ExhibitionRow = {
   year: number;
   description: string;
   place: string;
-  held_on_text: string | null;
+  starts_on_text: string | null;
+  ends_on_text: string | null;
   poster_url: string | null;
   work_count: number;
 };
@@ -104,7 +105,8 @@ function toExhibition(row: ExhibitionRow): Exhibition {
     year: row.year,
     description: row.description,
     place: row.place,
-    heldOn: row.held_on_text,
+    startsOn: row.starts_on_text,
+    endsOn: row.ends_on_text,
     posterUrl: row.poster_url,
     workCount: row.work_count,
   };
@@ -150,7 +152,7 @@ export async function listFeaturedWorks(limit = 5) {
 // ---- 전시 ----
 
 const EXHIBITION_SELECT = `
-  SELECT e.*, e.held_on::text AS held_on_text, COUNT(w.id)::int AS work_count
+  SELECT e.*, e.held_on::text AS starts_on_text, e.ends_on::text AS ends_on_text, COUNT(w.id)::int AS work_count
   FROM exhibitions e
   LEFT JOIN works w ON w.exhibition_id = e.id`;
 

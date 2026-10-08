@@ -8,6 +8,7 @@ import {
   listExhibitions,
   listWorksInExhibition,
 } from "@/lib/data";
+import { formatPeriod } from "@/lib/period";
 
 export async function generateStaticParams() {
   const exhibitions = await listExhibitions();
@@ -39,9 +40,7 @@ export default async function ExhibitionPage(
   if (!exhibition) notFound();
 
   const works = await listWorksInExhibition(exhibition.id);
-  const date = exhibition.heldOn
-    ? exhibition.heldOn.replaceAll("-", ".")
-    : String(exhibition.year);
+  const date = formatPeriod(exhibition);
 
   return (
     <article className="flex flex-col items-center pb-[165px] pt-[114px] text-black">

@@ -35,6 +35,11 @@ export async function createSessionToken(secret: string) {
   return `${expires}.${toHex(signature)}`;
 }
 
+// 세션을 만든 시각(ms). 비밀번호를 바꾸기 전에 만든 세션을 걸러 내는 데 씁니다.
+export function sessionIssuedAt(token: string) {
+  return Number(token.split(".")[0]) - SESSION_MAX_AGE_SECONDS * 1000;
+}
+
 export async function verifySessionToken(
   token: string | undefined,
   secret: string | undefined,

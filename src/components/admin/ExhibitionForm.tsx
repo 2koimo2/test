@@ -24,7 +24,8 @@ export default function ExhibitionForm({
     title: exhibition?.title ?? "",
     year: String(exhibition?.year ?? new Date().getFullYear()),
     description: exhibition?.description ?? "",
-    heldOn: exhibition?.heldOn ?? "",
+    startsOn: exhibition?.startsOn ?? "",
+    endsOn: exhibition?.endsOn ?? "",
     place: exhibition?.place ?? "",
     posterUrl: exhibition?.posterUrl ?? "",
   };
@@ -60,17 +61,31 @@ export default function ExhibitionForm({
         />
       </Field>
       <Field
-        label="날짜"
-        htmlFor="heldOn"
-        hint="전시 페이지에 2026.11.09 처럼 보여요. 비워 두면 연도만 보여요. (선택)"
+        label="기간"
+        htmlFor="startsOn"
+        hint="전시 페이지에 2026.11.09 – 11.15 처럼 보여요. 하루짜리면 시작일만, 비워 두면 연도만 보여요. (선택)"
       >
-        <input
-          id="heldOn"
-          name="heldOn"
-          type="date"
-          defaultValue={v.heldOn}
-          className={`${inputClass} sm:w-56`}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            id="startsOn"
+            name="startsOn"
+            type="date"
+            aria-label="시작일"
+            defaultValue={v.startsOn}
+            className={`${inputClass} sm:w-48`}
+          />
+          <span aria-hidden="true" className="font-display text-[19px]">
+            –
+          </span>
+          <input
+            id="endsOn"
+            name="endsOn"
+            type="date"
+            aria-label="종료일"
+            defaultValue={v.endsOn}
+            className={`${inputClass} sm:w-48`}
+          />
+        </div>
       </Field>
       <Field label="장소" htmlFor="place" hint="(선택)">
         <input

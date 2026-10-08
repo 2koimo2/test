@@ -1,10 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { parseInteger, snapshot, text, type FormState } from "@/lib/form";
+import { checkAdminPassword, setAdminPassword } from "@/lib/password";
+import {
+  SESSION_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
+  createSessionToken,
+} from "@/lib/session";
 import { isBlobUrl, parseVideoUrl } from "@/lib/video";
 
 // 저장/삭제 뒤에는 공개 페이지 캐시를 새로 고쳐서 바로 사이트에 반영합니다.
@@ -91,6 +98,51 @@ export async function saveSettings(
   return {
     message: "저장했어요. 사이트에 바로 반영돼요.",
     values: snapshot(formData, SETTINGS_KEYS),
+  };
+}
+
+// ---------------- 관리자 비밀번호 ----------------
+
+// 비밀번호는 입력값을 다시 채우지 않습니다.
+export async function changePassword(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  await requireAdmin();
+  // 비밀번호는 앞뒤 공백도 그대로 씁니다.
+  const raw = (key: string) => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : "";
+  };
+  const current = raw("currentPassword");
+  const next = raw("newPassword");
+  const confirm = raw("confirmPassword");
+
+  if (!(await checkAdminPassword(current))) {
+    return { error: "지금 비밀번호가 맞지 않아요." };
+  }
+  if (!/^[A-Za-z0-9]{8,72}$/.test(next)) {
+    return { error: "새 비밀번호는 영문과 숫자로 8~72자 정해 주세요." };
+  }
+  if (next !== confirm) {
+    return { error: "새 비밀번호 두 칸이 서로 달라요." };
+  }
+  if (next === current) {
+    return { error: "지금과 다른 비밀번호를 정해 주세요." };
+  }
+
+  await setAdminPassword(next);
+  // 다른 곳에서 로그인한 세션은 끊기고, 지금 이 브라우저만 새 세션으로 이어 갑니다.
+  const store = await cookies();
+  store.set(SESSION_COOKIE, await createSessionToken(process.env.SESSION_SECRET!), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: SESSION_MAX_AGE_SECONDS,
+  });
+  return {
+    message: "비밀번호를 바꿨어요. 다른 곳에서 로그인한 관리자는 다시 로그인해야 해요.",
   };
 }
 
@@ -201,7 +253,8 @@ const EXHIBITION_KEYS = [
   "id",
   "title",
   "year",
-  "heldOn",
+  "startsOn",
+  "endsOn",
   "place",
   "posterUrl",
   "description",
@@ -227,12 +280,17 @@ export async function saveExhibition(
     return err("소개는 1000자 이내로 적어 주세요.");
   const place = text(formData, "place");
   if (place.length > 80) return err("장소는 80자 이내로 적어 주세요.");
-  const heldOn = text(formData, "heldOn");
-  if (
-    heldOn &&
-    (!/^\d{4}-\d{2}-\d{2}$/.test(heldOn) || Number.isNaN(Date.parse(heldOn)))
-  ) {
-    return err("날짜를 다시 선택해 주세요.");
+  const isDate = (value: string) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+  const startsOn = text(formData, "startsOn");
+  const endsOn = text(formData, "endsOn");
+  if (startsOn && !isDate(startsOn)) return err("시작일을 다시 선택해 주세요.");
+  if (endsOn && !isDate(endsOn)) return err("종료일을 다시 선택해 주세요.");
+  if (endsOn && !startsOn)
+    return err("종료일을 넣으려면 시작일도 선택해 주세요.");
+  // YYYY-MM-DD 문자열은 사전순 비교가 곧 날짜 비교입니다.
+  if (startsOn && endsOn && endsOn < startsOn) {
+    return err("종료일이 시작일보다 빨라요. 기간을 다시 확인해 주세요.");
   }
   const posterUrl = text(formData, "posterUrl");
   if (posterUrl && !isBlobUrl(posterUrl))
@@ -243,20 +301,21 @@ export async function saveExhibition(
     year,
     description,
     place,
-    heldOn || null,
+    startsOn || null,
     posterUrl || null,
+    endsOn || null,
   ];
   if (id === null) {
     await query(
-      `INSERT INTO exhibitions (title, year, description, place, held_on, poster_url)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
+      `INSERT INTO exhibitions (title, year, description, place, held_on, poster_url, ends_on)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       params,
     );
   } else {
     const updated = await query(
       `UPDATE exhibitions SET title = $1, year = $2, description = $3, place = $4,
-                              held_on = $5, poster_url = $6
-       WHERE id = $7 RETURNING id`,
+                              held_on = $5, poster_url = $6, ends_on = $7
+       WHERE id = $8 RETURNING id`,
       [...params, id],
     );
     if (updated.length === 0)
@@ -321,15 +380,7 @@ export async function saveMember(
   if (sns.length > 60) return err("SNS는 60자 이내로 적어 주세요.");
 
   // 기수는 어드민에서 뺐어요. 수정할 때는 기존 기수를 그대로 둡니다.
-  const params = [
-    name,
-    role,
-    bio,
-    photoUrl || null,
-    status,
-    grade,
-    sns,
-  ];
+  const params = [name, role, bio, photoUrl || null, status, grade, sns];
   if (id === null) {
     await query(
       `INSERT INTO members (name, role, bio, photo_url, status, grade, sns)

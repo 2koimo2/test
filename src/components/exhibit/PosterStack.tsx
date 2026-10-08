@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CornerInfo, InfoRow } from "@/components/home/WorkInfo";
+import { formatPeriod } from "@/lib/period";
 import type { Exhibition } from "@/lib/types";
 
 // 좌표는 Figma 원본 프레임(1920×1080) 기준이고, 무대를 화면 너비에 맞춰 통째로 줄입니다.
@@ -57,12 +58,6 @@ function poseOf(t: number) {
     zIndex: 1000 - Math.round(t * 100),
     visibility: opacity <= 0 ? ("hidden" as const) : ("visible" as const),
   };
-}
-
-function dateOf(exhibition: Exhibition) {
-  return exhibition.heldOn
-    ? exhibition.heldOn.replaceAll("-", ".")
-    : String(exhibition.year);
 }
 
 // 전시 목록 (Figma 애드립 / Slide 16:9 - 4): 스크롤하면 오른쪽 더미의 포스터가 하나씩 가운데로 옵니다.
@@ -167,7 +162,7 @@ export default function PosterStack({
         {current ? (
           <CornerInfo key={current.id} title={current.title}>
             <InfoRow label="projects">{current.workCount}편</InfoRow>
-            <InfoRow label="year">{dateOf(current)}</InfoRow>
+            <InfoRow label="year">{formatPeriod(current)}</InfoRow>
             <InfoRow label="place">{current.place || "—"}</InfoRow>
           </CornerInfo>
         ) : (

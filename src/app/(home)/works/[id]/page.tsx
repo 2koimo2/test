@@ -31,7 +31,7 @@ export default async function WorkPage(props: PageProps<"/works/[id]">) {
   const directors = directorsOf(work);
 
   return (
-    <article className="mx-auto flex w-[min(608px,calc(100vw-48px))] flex-col items-center pb-[165px] pt-[114px] text-black">
+    <article className="mx-auto flex animate-[rise_0.5s_ease-out] motion-reduce:animate-none w-[min(608px,calc(100vw-48px))] flex-col items-center pb-[165px] pt-[114px] text-black">
       <h1 className="line-clamp-2 h-[2.4em] w-full break-keep text-center font-display text-[clamp(44px,5vw,96px)] leading-[1.2] tracking-[-0.04em]">
         {work.title}
       </h1>

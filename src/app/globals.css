@@ -22,8 +22,8 @@
   --color-accent-ink: var(--accent-ink);
   --font-sans: var(--font-noto-sans-kr);
   --font-mono: var(--font-geist-mono);
-  /* 메인 페이지 서체 (Gill Sans, KBIZ한마음고딕은 설치된 경우에만 적용) */
-  --font-display: var(--font-cachildren), var(--font-noto-sans-kr), sans-serif;
+  /* 메인 페이지 서체 — font-display는 영문 Doctor Azul + 한글 모두체 (Gill Sans, KBIZ한마음고딕은 설치된 경우에만 적용) */
+  --font-display: var(--font-doctor-azul), var(--font-cachildren), var(--font-noto-sans-kr), sans-serif;
   --font-gill: "Gill Sans", "Gill Sans MT", "Gill Sans Nova", var(--font-noto-sans-kr), sans-serif;
   --font-body: "Pretendard Variable", Pretendard, var(--font-noto-sans-kr), sans-serif;
   --font-label: "KBIZgo R", "KBIZ한마음고딕 R", var(--font-noto-sans-kr), sans-serif;
@@ -36,6 +36,11 @@ body {
   background-size: 350px 350px;
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Doctor Azul·모두체는 굵은 웨이트가 없어서, 글자 외곽선을 같은 색으로 덧칠해 조금 더 굵게 보이게 합니다. */
+.font-display {
+  -webkit-text-stroke: 0.032em currentColor;
 }
 
 ::selection {

@@ -21,6 +21,15 @@ const cachildren = localFont({
   display: "swap",
 });
 
+// Doctor Azul: 영문·숫자 전용 서체. 한글 글리프가 없어 한글은 모두체로 이어집니다.
+const doctorAzul = localFont({
+  src: "./fonts/doctoraz.ttf",
+  variable: "--font-doctor-azul",
+  display: "swap",
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+0000-00FF" }],
+});
+
 export async function generateMetadata(): Promise<Metadata> {
   const { name, description } = await getSiteSettings();
   return {
@@ -40,7 +49,7 @@ export default function RootLayout({
   return (
     <html
       lang="ko"
-      className={`${notoSansKr.variable} ${geistMono.variable} ${cachildren.variable} h-full antialiased`}
+      className={`${notoSansKr.variable} ${geistMono.variable} ${cachildren.variable} ${doctorAzul.variable} h-full antialiased`}
     >
       <head>
         {/* Pretendard (작품 설명 본문) — 쓰는 글자만 내려받는 dynamic subset */}

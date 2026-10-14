@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Work } from "@/lib/types";
+import VhsSlot, { WELL_D } from "./VhsSlot";
 import VhsTape from "./VhsTape";
 import WorkInfo from "./WorkInfo";
 
@@ -15,6 +17,22 @@ const CX = 937;
 const CY = 595;
 const STEP = 1150; // 다음 테이프까지의 가로 거리
 const SCALE = 2.6; // 380px 테이프 → 회색 박스 크기
+
+// 테이프를 넣는 모션: 화면 가운데에 투입구가 열리고, 살짝 내려다보는 각도로 테이프를 밀어 넣습니다.
+const VIEW_X = -18; // 음수일수록 위에서 내려다봅니다.
+const INSERT_SCALE = 1.3; // 투입구에 맞춘 테이프 크기
+const TAPE_DEPTH = (218 / 2) * INSERT_SCALE; // 눕힌 테이프의 앞뒤 길이 절반
+
+// 투입구 입구 중심이 (x, y)일 때의 기준 변환
+// 투입구는 화면 안쪽(SLOT_Z)에 둬서, 처음 자리의 테이프가 종이판에 파묻히지 않게 합니다.
+const SLOT_Z = -250;
+const slotBase = (x: number, y: number) =>
+  `translate3d(${x}px, ${y}px, ${SLOT_Z}px) rotateX(${VIEW_X}deg)`;
+
+// 투입구 기준 좌표 (y, z)에 테이프를 놓습니다. rx=90이면 앞면(라벨)이 위를 보도록 눕습니다.
+function insertPose(base: string, y: number, z: number, rx: number) {
+  return `${base} translate3d(0px, ${y}px, ${z}px) rotateX(${rx}deg) scale3d(${INSERT_SCALE}, ${INSERT_SCALE}, ${INSERT_SCALE})`;
+}
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -41,6 +59,12 @@ export default function TapeGallery({ works }: { works: Work[] }) {
   const sectionRef = useRef<HTMLElement>(null);
   const stickyRef = useRef<HTMLDivElement>(null);
   const tapeRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
+  // 테이프를 넣는 동안에는 스크롤·기울기 애니메이션이 테이프를 건드리지 않게 합니다.
+  const insertingRef = useRef(false);
+  const [inserting, setInserting] = useState<number | null>(null);
+  const router = useRouter();
   const [active, setActive] = useState(0);
   const [scale, setScale] = useState<number | null>(null);
   const count = works.length;
@@ -79,6 +103,10 @@ export default function TapeGallery({ works }: { works: Work[] }) {
     };
 
     const tick = (time: number) => {
+      if (insertingRef.current) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
       current = reduceMotion ? target : lerp(current, target, 0.08);
       if (Math.abs(target - current) < 0.0005) current = target;
 
@@ -128,6 +156,130 @@ export default function TapeGallery({ works }: { works: Work[] }) {
     };
   }, [count]);
 
+  // 가운데 테이프를 누르면: 화면 가운데에 투입구가 열리고, 테이프가 눕혀져 들어간 뒤 작품 페이지로 넘어갑니다.
+  useEffect(() => {
+    if (inserting === null) return;
+    const tape = tapeRefs.current[inserting];
+    const stage = stageRef.current;
+    const slot = slotRef.current;
+    const flap = slot?.querySelector<HTMLElement>("[data-flap]");
+    if (!tape || !stage || !slot || !flap) return;
+
+    // 화면 가운데를 무대 좌표로 바꿉니다. (무대는 3D 자식 때문에 크기가 부풀 수 있어서, 변형 없는 바깥 틀로 잽니다.)
+    const rect = (stage.parentElement?.parentElement ?? stage).getBoundingClientRect();
+    const k = window.innerWidth / FRAME_W;
+    const base = slotBase(
+      (window.innerWidth / 2 - rect.left) / k,
+      (window.innerHeight / 2 - rect.top) / k,
+    );
+    const closed = `${base} scale3d(0.4, 0, 1)`;
+    const ease = "cubic-bezier(0.65, 0, 0.35, 1)";
+    const tapeDelay = 250;
+    const tapeDuration = 1500;
+    const touch = 0.72; // 테이프 끝이 덮개에 닿는 시점
+    const flapOpen = `${flap.style.transform} rotateX(-80deg)`;
+    const animations: Animation[] = [];
+
+    // 다른 테이프는 사라집니다.
+    tapeRefs.current.forEach((el, i) => {
+      if (el && i !== inserting) {
+        animations.push(
+          el.animate([{ opacity: 0 }], { duration: 300, fill: "forwards" }),
+        );
+      }
+    });
+
+    // 투입구가 가는 틈에서 벌어지듯 열립니다.
+    animations.push(
+      slot.animate([{ transform: closed }, { transform: base }], {
+        duration: 450,
+        easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+        fill: "forwards",
+      }),
+    );
+
+    // 테이프: 들어 올리며 눕히고 → 투입구 앞에 맞춘 뒤 → 쑥 밀려 들어갑니다.
+    animations.push(
+      tape.animate(
+        [
+          { transform: tape.style.transform, offset: 0 },
+          {
+            transform: insertPose(base, -150, TAPE_DEPTH + 220, 60),
+            offset: 0.38,
+            easing: ease,
+          },
+          {
+            transform: insertPose(base, 0, TAPE_DEPTH + 60, 90),
+            offset: 0.6,
+            easing: "ease-out",
+          },
+          {
+            transform: insertPose(base, 0, TAPE_DEPTH + 6, 90),
+            offset: touch,
+            easing: "cubic-bezier(0.5, 0, 0.2, 1)",
+          },
+          // 통로 끝판보다 깊이 들어가 완전히 가려집니다.
+          {
+            transform: insertPose(base, 0, -WELL_D - TAPE_DEPTH - 10, 90),
+            offset: 1,
+          },
+        ],
+        {
+          duration: tapeDuration,
+          delay: tapeDelay,
+          easing: "linear",
+          fill: "forwards",
+        },
+      ),
+    );
+
+    // 테이프가 닿으면 덮개가 안쪽으로 젖혀지고, 다 들어가면 다시 닫힙니다.
+    animations.push(
+      flap.animate(
+        [{ transform: flap.style.transform }, { transform: flapOpen }],
+        {
+          duration: 260,
+          delay: tapeDelay + tapeDuration * touch,
+          easing: "ease-out",
+          fill: "forwards",
+        },
+      ),
+      flap.animate(
+        [{ transform: flapOpen }, { transform: flap.style.transform }],
+        {
+          duration: 220,
+          delay: tapeDelay + tapeDuration + 40,
+          easing: "ease-in",
+          fill: "forwards",
+        },
+      ),
+    );
+
+    // 테이프가 덮개에 닿을 때부터 화면 전체가 서서히 사라지고, 다 사라지면 작품 페이지로 넘어갑니다.
+    const sticky = stickyRef.current;
+    if (sticky) {
+      animations.push(
+        sticky.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: tapeDuration * (1 - touch) + 400,
+          delay: tapeDelay + tapeDuration * touch,
+          easing: "ease-in",
+          fill: "forwards",
+        }),
+      );
+    }
+
+    const href = tape.getAttribute("href");
+    Promise.all(animations.map((a) => a.finished))
+      .then(() => {
+        if (href) router.push(href);
+      })
+      .catch(() => {});
+
+    return () => {
+      animations.forEach((a) => a.cancel());
+    };
+  }, [inserting, router]);
+
   // 옆에 있는 테이프를 누르면 그 테이프가 가운데로 오도록 스크롤합니다.
   const scrollToWork = (index: number) => {
     const section = sectionRef.current;
@@ -154,6 +306,7 @@ export default function TapeGallery({ works }: { works: Work[] }) {
           {scale !== null ? (
             <div className="animate-[tape-in_1s_cubic-bezier(0.16,1,0.3,1)] motion-reduce:animate-none">
               <div
+                ref={stageRef}
                 className="absolute left-0 top-0 origin-top-left [perspective:1800px] [transform-style:preserve-3d]"
                 style={{
                   width: FRAME_W,
@@ -178,7 +331,22 @@ export default function TapeGallery({ works }: { works: Work[] }) {
                         if (!isActive) {
                           e.preventDefault();
                           scrollToWork(i);
+                          return;
                         }
+                        // 새 탭으로 열기 등은 그대로 두고, 모션을 줄이는 설정이면 바로 넘어갑니다.
+                        const modified =
+                          e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+                        if (
+                          modified ||
+                          window.matchMedia("(prefers-reduced-motion: reduce)")
+                            .matches
+                        ) {
+                          return;
+                        }
+                        e.preventDefault();
+                        if (insertingRef.current) return;
+                        insertingRef.current = true;
+                        setInserting(i);
                       }}
                       className="absolute left-0 top-0 block [transform-style:preserve-3d]"
                       style={pose}
@@ -187,6 +355,17 @@ export default function TapeGallery({ works }: { works: Work[] }) {
                     </Link>
                   );
                 })}
+
+                {inserting !== null ? (
+                  <div
+                    ref={slotRef}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-0 top-0 [transform-style:preserve-3d]"
+                    style={{ transform: "scale3d(0, 0, 1)" }}
+                  >
+                    <VhsSlot paperScale={scale} />
+                  </div>
+                ) : null}
               </div>
             </div>
           ) : null}

@@ -15,11 +15,21 @@ import ImageField from "./ImageField";
 import SubmitButton from "./SubmitButton";
 import VideoField from "./VideoField";
 
+// 제작자 칸은 '연출' 크레딧의 이름들이에요. 다른 역할의 크레딧은 저장할 때 그대로 남아요.
+function creatorsOf(work: Work) {
+  return [
+    ...new Set(
+      work.credits.filter((c) => c.role.includes("연출")).map((c) => c.name),
+    ),
+  ];
+}
+
 function initialValues(work?: Work): Record<string, string> {
   return {
     title: work?.title ?? "",
     year: String(work?.year ?? new Date().getFullYear()),
     category: work?.category ?? "",
+    creators: work ? creatorsOf(work).join(", ") : "",
     description: work?.description ?? "",
     videoUrl: work?.videoUrl ?? "",
     thumbnailUrl: work?.thumbnailUrl ?? "",
@@ -90,6 +100,21 @@ export default function WorkForm({
           </datalist>
         </Field>
       </div>
+
+      <Field
+        label="제작자"
+        htmlFor="creators"
+        hint="여러 명이면 쉼표로 나눠 적어 주세요. 사이트의 'directed by'에 보이고, 멤버 이름과 같으면 그 멤버 페이지에도 작품이 묶여 보여요."
+      >
+        <input
+          id="creators"
+          name="creators"
+          maxLength={200}
+          defaultValue={v.creators}
+          placeholder="김서연, 최하준"
+          className={inputClass}
+        />
+      </Field>
 
       <Field
         label="참여한 전시"

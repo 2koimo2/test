@@ -153,6 +153,7 @@ const WORK_KEYS = [
   "title",
   "year",
   "category",
+  "creators",
   "description",
   "videoUrl",
   "thumbnailUrl",
@@ -180,6 +181,22 @@ export async function saveWork(
   const category = text(formData, "category");
   if (!category || category.length > 30)
     return err("분류를 30자 이내로 적어 주세요.");
+
+  // 쉼표(또는 줄바꿈)로 나눈 이름들. 같은 이름은 한 번만 넣어요.
+  const creators = [
+    ...new Set(
+      text(formData, "creators")
+        .split(/[,，\n]/)
+        .map((name) => name.trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (creators.length > 10) return err("제작자는 10명까지 적을 수 있어요.");
+  if (creators.some((name) => name.length > 30))
+    return err("제작자 이름은 한 명당 30자 이내로 적어 주세요.");
+  const creatorCredits = JSON.stringify(
+    creators.map((name) => ({ role: "연출", name })),
+  );
 
   const description = text(formData, "description");
   if (description.length > 2000)
@@ -214,21 +231,27 @@ export async function saveWork(
     thumbnailUrl || null,
     exhibitionId,
     featured,
+    creatorCredits,
   ];
 
   if (id === null) {
     await query(
       `INSERT INTO works (title, year, category, description,
-                          video_url, thumbnail_url, exhibition_id, featured)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+                          video_url, thumbnail_url, exhibition_id, featured, credits)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)`,
       params,
     );
   } else {
     const updated = await query(
-      // 어드민에서 뺀 한 줄 소개·러닝타임·크레딧은 건드리지 않아 기존 값이 남아요.
+      // 어드민에서 뺀 한 줄 소개·러닝타임은 건드리지 않아 기존 값이 남아요.
+      // 크레딧은 '연출'만 제작자 칸으로 바꾸고, 다른 역할(촬영·편집 등)은 그대로 둡니다.
       `UPDATE works SET title = $1, year = $2, category = $3, description = $4,
-                        video_url = $5, thumbnail_url = $6, exhibition_id = $7, featured = $8
-       WHERE id = $9 RETURNING id`,
+                        video_url = $5, thumbnail_url = $6, exhibition_id = $7, featured = $8,
+                        credits = $9::jsonb || COALESCE(
+                          (SELECT jsonb_agg(c) FROM jsonb_array_elements(credits) c
+                           WHERE c->>'role' NOT LIKE '%연출%'),
+                          '[]'::jsonb)
+       WHERE id = $10 RETURNING id`,
       [...params, id],
     );
     if (updated.length === 0)

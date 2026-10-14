@@ -162,6 +162,8 @@ export default function VhsTape({ work }: { work: Work }) {
                   width: SPINE_LABEL.width,
                   top: "12%",
                   bottom: "12%",
+                  // 작게 비스듬히 보이는 라벨이라 제목 서체 기본(0.032em)보다 더 굵게 칠합니다.
+                  WebkitTextStroke: "0.06em currentColor",
                 }}
               >
                 <span className="truncate">{work.title}</span>
